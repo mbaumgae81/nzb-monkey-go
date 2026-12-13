@@ -16,6 +16,8 @@ import (
 )
 
 var directSearch *nntpDirectSearch.DirectSearch
+var directSearchEmpty bool
+var directSearchHadErrors bool
 var err error
 var startDate int64
 var endDate int64
@@ -28,6 +30,8 @@ var FormatNumberWithApostrophe = func(n uint) string {
 }
 
 func nzbdirectsearch(engine SearchEngine, name string) error {
+	stopTelemetry := startTelemetry()
+	defer stopTelemetry()
 
 	if len(results) > 0 && conf.Directsearch.Skip {
 		Log.Info("Results already available. Skipping search based on config settings.")
@@ -135,10 +139,12 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 
 		nzbFiles, searchInGroupError := searchInGroup(group)
 		if searchInGroupError != nil {
+			directSearchHadErrors = true
 			Log.Error(searchInGroupError.Error())
 			continue
 		}
 		if len(nzbFiles) == 0 {
+			directSearchEmpty = true
 			Log.Warn("No result found in group '%s'", group)
 			continue
 		}
@@ -165,6 +171,7 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 
 	// scan for first and last message
 	Log.Info("Scanning for first and last message from %s to %s", time.Unix(startDate, 0).Format("02.01.2006 15:04:05 MST"), time.Unix(endDate, 0).Format("02.01.2006 15:04:05 MST"))
+	telemetryPhase.Store("boundaries")
 	boundaries, err := scanForBoundaries()
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan for first and last message: %v", err)
@@ -193,7 +200,9 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 	// scan messages for header
 	Log.Info("Scanning messages %v to %v (%v messages in total)", FormatNumberWithApostrophe(boundaries.FirstMessage.MessageID), FormatNumberWithApostrophe(boundaries.LastMessage.MessageID), FormatNumberWithApostrophe(totalSearchRange))
 	startTime := time.Now()
+	telemetryPhase.Store("headers")
 	nzbFiles, err := scanForHeader(boundaries)
+	telemetryPhase.Store("result")
 	if err != nil {
 		stopPeakRateMeasurement()
 		return nil, fmt.Errorf("failed to scan messages: %v", err)

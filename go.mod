@@ -2,6 +2,9 @@ module github.com/Tensai75/nzb-monkey-go
 
 go 1.25.0
 
+replace github.com/Tensai75/nntp => ./libs/nntp
+replace github.com/Tensai75/nntpPool => ./libs/nntpPool
+
 require (
 	github.com/Tensai75/fslock v0.0.0-20160525022230-4d5c94c67b4b
 	github.com/Tensai75/nntpDirectSearch v0.2.2
